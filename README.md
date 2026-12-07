@@ -1,4 +1,4 @@
-# Demetra 2.0 — Payment Policy PoC (Java 21)
+# Payment Policy PoC (Java 21)
 
 ## Scope
 Four independently deployed Spring Boot 3.5 applications using PostgreSQL and Flyway. Each service owns its PostgreSQL schema. No Redis dependency. No NATS integration is implemented: `intake.outbox` provides a durable event staging point, but **is not yet a JetStream publisher or Temporal signal bridge**.
