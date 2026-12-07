@@ -1,0 +1,19 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: payment-gateway
+  datasource:
+    url: ${DOCUMENT_DB_URL:jdbc:postgresql://172.18.0.1:7678/policy_v4_wm}
+    username: ${DOCUMENT_DB_USER:postgres}
+    password: ${DOCUMENT_DB_PASSWORD:postgres}
+  flyway:
+    enabled: false
+    default-schema: gateway
+    schemas: gateway
+    create-schemas: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

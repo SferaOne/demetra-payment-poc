@@ -1,0 +1,21 @@
+server:
+  port: ${PORT:8083}
+spring:
+  application:
+    name: payment-intake
+  obligations:
+    url: http://localhost:8085
+  datasource:
+    url: ${DOCUMENT_DB_URL:jdbc:postgresql://172.18.0.1:7678/policy_v4_wm}
+    username: ${DOCUMENT_DB_USER:postgres}
+    password: ${DOCUMENT_DB_PASSWORD:postgres}
+  flyway:
+    enabled: false
+    default-schema: intake
+    schemas: intake
+    create-schemas: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

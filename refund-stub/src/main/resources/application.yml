@@ -1,0 +1,19 @@
+server:
+  port: ${PORT:8084}
+spring:
+  application:
+    name: refund-stub
+  datasource:
+    url: ${DOCUMENT_DB_URL:jdbc:postgresql://172.18.0.1:7678/policy_v4_wm}
+    username: ${DOCUMENT_DB_USER:postgres}
+    password: ${DOCUMENT_DB_PASSWORD:postgres}
+  flyway:
+    enabled: false
+    default-schema: refund
+    schemas: refund
+    create-schemas: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

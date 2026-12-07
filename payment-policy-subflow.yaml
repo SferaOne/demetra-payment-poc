@@ -1,0 +1,60 @@
+version: '2.1-poc'
+name: PaymentPolicyWorkflow
+kind: temporal-child-workflow
+parent: CreatePolicyWorkflow
+input:
+  policyId: uuid
+  amount: decimal-string
+  currency: RUB
+  paymentDeadline: iso8601
+signals:
+  payment_received: {paymentId: string, obligationId: string, amount: decimal-string, currency: string}
+  payment_rejected: {reason: string}
+activities:
+  createObligation: {service: settlement-obligations, method: POST, path: /api/obligations}
+  createPaymentLink: {service: payment-gateway, method: POST, path: /api/payment-links}
+  notifyCustomer: {service: messaging-subsystem, method: POST, path: /api/messages, implementation: external-not-included}
+  settlePayment: {service: payment-intake, method: POST, path: /api/payments/settle}
+  initiateRefund: {service: refund-stub, method: POST, path: /api/refunds}
+steps:
+  - activity: createObligation
+    saveAs: obligation
+  - activity: createPaymentLink
+    with: {obligationId: '${obligation.id}', amount: '${obligation.remainingAmount}'}
+    saveAs: paymentLink
+  - activity: notifyCustomer
+    with: {policyId: '${input.policyId}', url: '${paymentLink.url}'}
+  - await:
+      signals: [payment_received, payment_rejected]
+      until: '${input.paymentDeadline}'
+      on:
+        payment_rejected: {complete: {status: REJECTED}}
+        timeout: {complete: {status: TIMEOUT}}
+        payment_received:
+          - activity: settlePayment
+            with: {obligationId: '${signal.obligationId}', paymentId: '${signal.paymentId}', amount: '${signal.amount}'}
+            saveAs: settlement
+          - switch: '${settlement.status}'
+            cases:
+              PAID: {complete: {status: PAID}}
+              PARTIAL:
+                - activity: createObligation
+                  with: {policyId: '${input.policyId}', amount: '${settlement.remainingAmount}', replacesObligationId: '${obligation.id}'}
+                - activity: createPaymentLink
+                - activity: notifyCustomer
+                - goto: await-payment
+              OVERPAID:
+                - activity: initiateRefund
+                  with: {paymentId: '${signal.paymentId}', amount: '${settlement.overpaidAmount}', currency: '${input.currency}'}
+                - complete: {status: PAID, refundInitiated: true}
+              DUPLICATE: {action: ignore-and-continue-waiting}
+              ERROR: {action: fail-workflow}
+output:
+  status: PAID|REJECTED|TIMEOUT
+  policyId: uuid
+  paymentId: optional-string
+  refundInitiated: optional-boolean
+notes:
+  - 'Declarative workflow SPEC for Java Temporal worker, not directly executable YAML DSL.'
+  - 'goto await-payment denotes re-entering signal wait with a new obligation and same overall deadline.'
+  - 'The parent receives result via child workflow completion, not an invented policy event.'

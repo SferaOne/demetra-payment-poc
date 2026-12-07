@@ -1,0 +1,2 @@
+rootProject.name = 'demetra-payment-poc'
+include 'settlement-obligations', 'payment-gateway', 'payment-intake', 'refund-stub'
